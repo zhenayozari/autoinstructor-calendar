@@ -84,7 +84,7 @@ export function DirectorShell({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <p className="truncate text-base font-semibold text-zinc-950 sm:text-lg">
-              {organizationName || "Кабинет руководителя"}
+              Кабинет руководителя
             </p>
             <p className="text-muted-foreground truncate text-xs sm:text-sm">
               Руководитель{email ? ` · ${email}` : ""}

@@ -78,6 +78,7 @@ export type Slot = {
   schedule_day_id: string;
   lesson_type_id: string;
   school_id: string | null;
+  transmission: "automatic" | "manual" | null;
   start_time: string;
   end_time: string;
   location_type: "in_car" | "online" | "classroom" | "other";

@@ -75,7 +75,7 @@ export function AdminShell({
               {instructorName || "Кабинет"}
             </p>
             <p className="text-muted-foreground truncate text-xs sm:text-sm">
-              {getRoleLabel(role)}
+              Кабинет инструктора
               {email ? ` · ${email}` : ""}
             </p>
           </div>

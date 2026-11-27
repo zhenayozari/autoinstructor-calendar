@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarPlus,
   Check,
@@ -336,6 +337,40 @@ function getSlotPublicationInfo(
   };
 }
 
+function getSlotTransmissionLabel(
+  slot: Slot,
+  day: ScheduleDay | undefined,
+) {
+  return getTransmissionLabel(slot.transmission ?? day?.transmission ?? null);
+}
+
+function getDayTransmissionLabel(
+  day: ScheduleDay | undefined,
+  slots: Slot[],
+) {
+  if (!day) {
+    return "День не создан";
+  }
+
+  const transmissions = new Set<"automatic" | "manual">();
+
+  for (const slot of slots) {
+    const transmission = slot.transmission ?? day.transmission;
+
+    if (transmission) {
+      transmissions.add(transmission);
+    }
+  }
+
+  if (transmissions.size > 1) {
+    return "Смешанный день";
+  }
+
+  return getTransmissionLabel(
+    [...transmissions][0] ?? day.transmission,
+  );
+}
+
 function DayPublicationQuickAction({
   day,
 }: {
@@ -396,6 +431,17 @@ function SlotEditForm({
     updateSlotAction,
     INITIAL_SLOT_UPDATE_STATE,
   );
+  const router = useRouter();
+  const [selectedLessonTypeId, setSelectedLessonTypeId] = useState(
+    slot.lesson_type_id,
+  );
+
+  useEffect(() => {
+    if (state.status === "success") {
+      router.refresh();
+    }
+  }, [router, state]);
+
   const activeLessonTypes = lessonTypes.filter(
     (candidate) => candidate.is_active !== false || candidate.id === slot.lesson_type_id,
   );
@@ -403,6 +449,9 @@ function SlotEditForm({
     activeLessonTypes.some((candidate) => candidate.id === slot.lesson_type_id)
       ? activeLessonTypes
       : [lessonType, ...activeLessonTypes];
+  const selectedLessonType =
+    lessonTypeOptions.find((candidate) => candidate.id === selectedLessonTypeId) ??
+    lessonType;
   return (
     <form action={formAction} className="space-y-3 rounded-xl border bg-white p-3">
       <input type="hidden" name="slot_id" value={slot.id} />
@@ -443,7 +492,8 @@ function SlotEditForm({
             id={`edit-type-${slot.id}`}
             name="lesson_type_id"
             className={selectClassName}
-            defaultValue={slot.lesson_type_id}
+            value={selectedLessonTypeId}
+            onChange={(event) => setSelectedLessonTypeId(event.target.value)}
             required
           >
             {lessonTypeOptions.map((candidate) => (
@@ -469,10 +519,31 @@ function SlotEditForm({
             <option value="other">Другое</option>
           </select>
         </div>
+
+        {selectedLessonType.kind === "driving" && (
+          <div className="space-y-1.5">
+            <Label htmlFor={`edit-transmission-${slot.id}`}>
+              Коробка передач занятия
+            </Label>
+            <select
+              id={`edit-transmission-${slot.id}`}
+              name="transmission"
+              className={selectClassName}
+              defaultValue={slot.transmission ?? scheduleDay?.transmission ?? "automatic"}
+              required
+            >
+              <option value="automatic">АКПП</option>
+              <option value="manual">МКПП</option>
+            </select>
+            <p className="text-xs text-zinc-500">
+              Это значение относится только к этому занятию.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
-        Коробка дня не меняется:{" "}
+        Коробка дня пока сохраняется для совместимости:{" "}
         <span className="font-semibold">
           {getTransmissionLabel(scheduleDay?.transmission ?? null)}
         </span>
@@ -1052,7 +1123,7 @@ function DesktopSlotPanel({
             <div className="rounded-xl bg-zinc-50 p-3">
               <p className="text-muted-foreground text-xs">Коробка</p>
               <p className="mt-1 font-semibold">
-                {getTransmissionLabel(scheduleDay?.transmission ?? null)}
+                {getSlotTransmissionLabel(slot, scheduleDay)}
               </p>
             </div>
             <div className="rounded-xl bg-zinc-50 p-3">
@@ -1306,6 +1377,12 @@ function MobileSlotRow({
           <div>
             <p className="text-zinc-400">Тип занятия</p>
             <p className="mt-0.5 font-semibold">{lessonType.name}</p>
+          </div>
+          <div>
+            <p className="text-zinc-400">Коробка</p>
+            <p className="mt-0.5 font-semibold">
+              {getSlotTransmissionLabel(slot, scheduleDay)}
+            </p>
           </div>
           <div>
             <p className="text-zinc-400">Формат</p>
@@ -1908,11 +1985,10 @@ export function AdminWeekCalendar({
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="text-muted-foreground text-xs">
-                  {mobileSelectedDayData.scheduleDay
-                    ? getTransmissionLabel(
-                        mobileSelectedDayData.scheduleDay.transmission,
-                      )
-                    : "День не создан"}
+                  {getDayTransmissionLabel(
+                    mobileSelectedDayData.scheduleDay,
+                    mobileSelectedDayData.daySlots,
+                  )}
                 </span>
                 <Badge
                   className={`px-2 py-0.5 text-[10px] ${getPublicationStatus(mobileSelectedDayData.scheduleDay).className}`}
@@ -2016,7 +2092,7 @@ export function AdminWeekCalendar({
                 </h3>
                 <p className="text-muted-foreground mt-0.5 text-[11px]">
                   {scheduleDay
-                    ? `${getTransmissionLabel(scheduleDay.transmission)} · ${occupiedCount}/${daySlots.length} занято · ${freeCount} свободно`
+                    ? `${getDayTransmissionLabel(scheduleDay, daySlots)} · ${occupiedCount}/${daySlots.length} занято · ${freeCount} свободно`
                     : formatNumericDate(date)}
                 </p>
               </div>

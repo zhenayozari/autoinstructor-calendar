@@ -143,6 +143,20 @@ function readLocationType(formData: FormData): SlotLocationType {
   return value;
 }
 
+function readOptionalTransmission(formData: FormData) {
+  const value = formData.get("transmission");
+
+  if (value === null || (typeof value === "string" && !value.trim())) {
+    return null;
+  }
+
+  if (value === "automatic" || value === "manual") {
+    return value;
+  }
+
+  throw new Error("Выберите корректную коробку передач");
+}
+
 function readOptionalNote(formData: FormData) {
   const value = formData.get("note");
 
@@ -390,6 +404,7 @@ function getPublicationAt(formData: FormData, timezone: string) {
 
 type SourceSlot = {
   lesson_type_id: string;
+  transmission: "automatic" | "manual" | null;
   start_time: string;
   end_time: string;
   location_type: "in_car" | "online" | "classroom" | "other";
@@ -515,9 +530,9 @@ async function copySlotsToDate({
           `
             insert into public.slots (
               instructor_id, schedule_day_id, lesson_type_id, school_id,
-              start_time, end_time, location_type, status, note
+              start_time, end_time, location_type, status, note, transmission
             )
-            values ($1, $2, $3, null, $4, $5, $6, $7, $8)
+            values ($1, $2, $3, null, $4, $5, $6, $7, $8, $9)
           `,
           [
             instructorId,
@@ -528,6 +543,7 @@ async function copySlotsToDate({
             slot.location_type,
             slot.status,
             slot.note,
+            slot.transmission,
           ],
         );
       createdCount += 1;
@@ -601,13 +617,24 @@ export async function copyDayAction(
 
       const sourceSlots = await queryRows<SourceSlot>(
         `
-          select lesson_type_id, start_time::text as start_time,
-                 end_time::text as end_time, location_type, status, note
+          select slots.lesson_type_id,
+                 case
+                   when lesson_types.kind = 'driving'
+                     then coalesce(slots.transmission, schedule_days.transmission)
+                   else null
+                 end as transmission,
+                 slots.start_time::text as start_time,
+                 slots.end_time::text as end_time,
+                 slots.location_type, slots.status, slots.note
           from public.slots
-          where instructor_id = $1
-            and schedule_day_id = $2
-            and status = any($3::text[])
-          order by start_time
+          join public.schedule_days
+            on schedule_days.id = slots.schedule_day_id
+          join public.lesson_types
+            on lesson_types.id = slots.lesson_type_id
+          where slots.instructor_id = $1
+            and slots.schedule_day_id = $2
+            and slots.status = any($3::text[])
+          order by slots.start_time
         `,
         [instructorId, sourceDay.id, ["available", "blocked"]],
       );
@@ -735,13 +762,24 @@ export async function copyWeekAction(
         const targetDate = addDaysToDate(targetWeekStart, dayOffset);
         const sourceSlots = await queryRows<SourceSlot>(
           `
-            select lesson_type_id, start_time::text as start_time,
-                   end_time::text as end_time, location_type, status, note
+            select slots.lesson_type_id,
+                   case
+                     when lesson_types.kind = 'driving'
+                       then coalesce(slots.transmission, schedule_days.transmission)
+                     else null
+                   end as transmission,
+                   slots.start_time::text as start_time,
+                   slots.end_time::text as end_time,
+                   slots.location_type, slots.status, slots.note
             from public.slots
-            where instructor_id = $1
-              and schedule_day_id = $2
-              and status = any($3::text[])
-            order by start_time
+            join public.schedule_days
+              on schedule_days.id = slots.schedule_day_id
+            join public.lesson_types
+              on lesson_types.id = slots.lesson_type_id
+            where slots.instructor_id = $1
+              and slots.schedule_day_id = $2
+              and slots.status = any($3::text[])
+            order by slots.start_time
           `,
           [instructorId, sourceDay.id, ["available", "blocked"]],
         );
@@ -1070,18 +1108,6 @@ export async function quickCreateDayAction(
           ],
         );
       } else {
-        if (
-          lessonType.kind === "driving" &&
-          scheduleDay.transmission &&
-          scheduleDay.transmission !== transmission
-        ) {
-          throw new Error(
-            `На выбранную дату уже установлена ${
-              scheduleDay.transmission === "automatic" ? "АКПП" : "МКПП"
-            }`,
-          );
-        }
-
         scheduleDay = await queryOne<{
           id: string;
           transmission: "automatic" | "manual" | null;
@@ -1122,9 +1148,9 @@ export async function quickCreateDayAction(
             `
               insert into public.slots (
                 instructor_id, schedule_day_id, lesson_type_id, school_id,
-                start_time, end_time, location_type, status, note
+                start_time, end_time, location_type, status, note, transmission
               )
-              values ($1, $2, $3, null, $4, $5, $6, 'available', $7)
+              values ($1, $2, $3, null, $4, $5, $6, 'available', $7, $8)
             `,
             [
               instructorId,
@@ -1134,6 +1160,7 @@ export async function quickCreateDayAction(
               candidate.end.toISOString(),
               locationType,
               note,
+              lessonType.kind === "driving" ? transmission : null,
             ],
           );
           createdCount += 1;
@@ -1499,18 +1526,6 @@ export async function createSlotAction(
             : scheduleDay.transmission;
 
         if (
-          lessonType.kind === "driving" &&
-          scheduleDay.transmission &&
-          scheduleDay.transmission !== transmission
-        ) {
-          throw new Error(
-            `На выбранную дату уже установлена ${
-              scheduleDay.transmission === "automatic" ? "АКПП" : "МКПП"
-            }`,
-          );
-        }
-
-        if (
           nextPublishedAt !== scheduleDay.published_at ||
           nextTransmission !== scheduleDay.transmission
         ) {
@@ -1545,9 +1560,9 @@ export async function createSlotAction(
           `
             insert into public.slots (
               instructor_id, schedule_day_id, lesson_type_id, school_id,
-              start_time, end_time, location_type, status, note
+              start_time, end_time, location_type, status, note, transmission
             )
-            values ($1, $2, $3, null, $4, $5, $6, 'available', $7)
+            values ($1, $2, $3, null, $4, $5, $6, 'available', $7, $8)
           `,
           [
             instructorId,
@@ -1557,6 +1572,7 @@ export async function createSlotAction(
             endsAt.toISOString(),
             locationType,
             note,
+            lessonType.kind === "driving" ? transmission : null,
           ],
         );
       } catch (error) {
@@ -1735,6 +1751,7 @@ export async function updateSlotAction(
     const date = readRequiredString(formData, "date");
     const startTime = readRequiredString(formData, "start_time");
     const locationType = readLocationType(formData);
+    const requestedTransmission = readOptionalTransmission(formData);
     const note = readOptionalNote(formData);
 
     {
@@ -1744,12 +1761,13 @@ export async function updateSlotAction(
         schedule_day_id: string;
         lesson_type_id: string;
         school_id: string | null;
+        transmission: "automatic" | "manual" | null;
         location_type: SlotLocationType;
         status: string;
       }>(
         `
           select id, instructor_id, schedule_day_id, lesson_type_id, school_id,
-                 location_type, status
+                 transmission, location_type, status
           from public.slots
           where id = $1
             and status <> 'cancelled'
@@ -1843,12 +1861,18 @@ export async function updateSlotAction(
         [slot.instructor_id, date],
       );
       const needsTransmission = nextLessonType.kind === "driving";
+      const selectedTransmission = needsTransmission
+        ? requestedTransmission ??
+          slot.transmission ??
+          targetDay?.transmission ??
+          currentDay.transmission
+        : null;
       const targetTransmission =
-        targetDay?.transmission ?? currentDay.transmission;
+        targetDay?.transmission ?? selectedTransmission;
 
-      if (needsTransmission && !targetTransmission) {
+      if (needsTransmission && !selectedTransmission) {
         throw new Error(
-          "Для вождения нужна коробка передач дня. Создайте слот в день, где уже указана АКПП или МКПП.",
+          "Для практического занятия выберите АКПП или МКПП.",
         );
       }
 
@@ -1908,9 +1932,10 @@ export async function updateSlotAction(
                 location_type = $3,
                 start_time = $4,
                 end_time = $5,
-                note = $6
-            where id = $7
-              and instructor_id = $8
+                note = $6,
+                transmission = $7
+            where id = $8
+              and instructor_id = $9
           `,
           [
             targetDay.id,
@@ -1919,6 +1944,7 @@ export async function updateSlotAction(
             startsAt.toISOString(),
             endsAt.toISOString(),
             note,
+            selectedTransmission,
             slotId,
             slot.instructor_id,
           ],
@@ -1942,6 +1968,7 @@ export async function updateSlotAction(
           date_changed: currentDay.date !== date,
           lesson_type_changed: slot.lesson_type_id !== lessonTypeId,
           location_type_changed: slot.location_type !== locationType,
+          transmission_changed: slot.transmission !== selectedTransmission,
         },
       });
 

@@ -295,6 +295,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
       ? await queryRows<Slot>(
           `
             select id, instructor_id, schedule_day_id, lesson_type_id, school_id,
+                   transmission,
                    start_time::text as start_time, end_time::text as end_time,
                    location_type, status, note, created_at::text as created_at,
                    created_at::text as updated_at

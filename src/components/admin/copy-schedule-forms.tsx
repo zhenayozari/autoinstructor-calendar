@@ -111,10 +111,11 @@ export function CopyDayForm({
         />
         <span>
           <span className="block text-sm font-medium">
-            Сохранить коробку передач
+            Сохранить настройки коробок
           </span>
           <span className="text-muted-foreground mt-1 block text-xs">
-            Для дня с практическими занятиями настройку нужно сохранить.
+            Коробка каждого занятия копируется отдельно. Флажок также сохраняет
+            коробку дня для совместимости.
           </span>
         </span>
       </label>

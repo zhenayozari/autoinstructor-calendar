@@ -1,5 +1,6 @@
 import { requireDirectorAccess } from "@/lib/director-auth";
 import { getNotificationPreferencesForMember } from "@/lib/notification-preferences";
+import { getNotificationInboxForMember } from "@/lib/notifications";
 import { queryOne } from "@/lib/db/postgres";
 import { DirectorShell } from "@/components/director/director-shell";
 
@@ -26,7 +27,10 @@ export default async function DirectorLayout({
     [membership.organizationId],
   );
 
-  const pushPreferences = await getNotificationPreferencesForMember(membership);
+  const [pushPreferences, notificationInbox] = await Promise.all([
+    getNotificationPreferencesForMember(membership),
+    getNotificationInboxForMember(membership),
+  ]);
 
   return (
     <DirectorShell
@@ -34,6 +38,7 @@ export default async function DirectorLayout({
       organizationName={organization?.name}
       pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY}
       pushPreferences={pushPreferences}
+      notificationInbox={notificationInbox}
     >
       {children}
     </DirectorShell>

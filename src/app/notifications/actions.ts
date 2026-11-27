@@ -5,8 +5,8 @@ import { requireActiveOrganizationMember } from "@/lib/auth";
 import {
   getNotificationInboxForMember,
   markAllNotificationsReadForMember,
-  type NotificationInbox,
 } from "@/lib/notifications";
+import type { NotificationInbox } from "@/lib/notification-types";
 
 export type MarkAllNotificationsReadState = {
   ok: boolean;

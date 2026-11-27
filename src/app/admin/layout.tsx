@@ -2,6 +2,7 @@ import { requireActiveOrganizationMember } from "@/lib/auth";
 import { queryRows } from "@/lib/db/postgres";
 import { getSelectedInstructor } from "@/lib/queries";
 import { getNotificationPreferencesForMember } from "@/lib/notification-preferences";
+import { getNotificationInboxForMember } from "@/lib/notifications";
 import type { Instructor } from "@/lib/types";
 import { AdminShell } from "@/components/admin/admin-shell";
 
@@ -32,7 +33,10 @@ export default async function AdminLayout({
     instructors,
     membership.instructorId,
   );
-  const pushPreferences = await getNotificationPreferencesForMember(membership);
+  const [pushPreferences, notificationInbox] = await Promise.all([
+    getNotificationPreferencesForMember(membership),
+    getNotificationInboxForMember(membership),
+  ]);
 
   return (
     <AdminShell
@@ -41,6 +45,7 @@ export default async function AdminLayout({
       instructorName={selectedInstructor?.public_name ?? selectedInstructor?.name}
       pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY}
       pushPreferences={pushPreferences}
+      notificationInbox={notificationInbox}
     >
       {children}
     </AdminShell>

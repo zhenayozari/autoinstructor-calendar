@@ -20,7 +20,9 @@ import {
 import { useState } from "react";
 import { logoutAction } from "@/app/login/actions";
 import { PushSubscriptionControl } from "@/components/pwa/push-subscription-control";
+import { NotificationBell } from "@/components/pwa/notification-bell";
 import type { NotificationPreference } from "@/lib/notification-events";
+import type { NotificationInbox } from "@/lib/notification-types";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +32,7 @@ type DirectorShellProps = {
   organizationName?: string | null;
   pushPublicKey?: string;
   pushPreferences?: NotificationPreference[];
+  notificationInbox: NotificationInbox;
 };
 
 const bottomLinks = [
@@ -71,6 +74,7 @@ export function DirectorShell({
   organizationName,
   pushPublicKey,
   pushPreferences,
+  notificationInbox,
 }: DirectorShellProps) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -90,6 +94,8 @@ export function DirectorShell({
               Руководитель{email ? ` · ${email}` : ""}
             </p>
           </div>
+          <div className="flex items-center gap-2">
+            <NotificationBell initialInbox={notificationInbox} />
           <Button
             variant="outline"
             size="icon-sm"
@@ -98,6 +104,7 @@ export function DirectorShell({
           >
             <Menu className="size-4" />
           </Button>
+          </div>
         </div>
       </div>
 

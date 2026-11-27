@@ -18,8 +18,10 @@ import { useState } from "react";
 import { logoutAction } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { PushSubscriptionControl } from "@/components/pwa/push-subscription-control";
+import { NotificationBell } from "@/components/pwa/notification-bell";
 import { getRoleLabel } from "@/lib/formatters";
 import type { NotificationPreference } from "@/lib/notification-events";
+import type { NotificationInbox } from "@/lib/notification-types";
 import { cn } from "@/lib/utils";
 
 type AdminShellProps = {
@@ -29,6 +31,7 @@ type AdminShellProps = {
   instructorName?: string | null;
   pushPublicKey?: string;
   pushPreferences?: NotificationPreference[];
+  notificationInbox: NotificationInbox;
 };
 
 const primaryLinks = [
@@ -59,6 +62,7 @@ export function AdminShell({
   instructorName,
   pushPublicKey,
   pushPreferences,
+  notificationInbox,
 }: AdminShellProps) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -79,6 +83,8 @@ export function AdminShell({
               {email ? ` · ${email}` : ""}
             </p>
           </div>
+          <div className="flex items-center gap-2">
+            <NotificationBell initialInbox={notificationInbox} />
           <Button
             variant="outline"
             size="icon-sm"
@@ -87,6 +93,7 @@ export function AdminShell({
           >
             <Menu className="size-4" />
           </Button>
+          </div>
         </div>
       </div>
 

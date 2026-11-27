@@ -3,6 +3,10 @@ import "server-only";
 import type { ActiveOrganizationMembership } from "@/lib/auth";
 import type { NotificationEventKey } from "@/lib/notification-events";
 import { queryOne, queryRows } from "@/lib/db/postgres";
+import type {
+  NotificationInbox,
+  NotificationItem,
+} from "@/lib/notification-types";
 
 const DEFAULT_NOTIFICATION_LIMIT = 50;
 const MAX_NOTIFICATION_LIMIT = 100;
@@ -17,23 +21,6 @@ type NotificationRow = {
   is_read: boolean;
   read_at: Date | null;
   created_at: Date;
-};
-
-export type NotificationItem = {
-  id: string;
-  eventKey: NotificationEventKey;
-  title: string;
-  body: string;
-  actionUrl: string | null;
-  payload: Record<string, unknown>;
-  isRead: boolean;
-  readAt: string | null;
-  createdAt: string;
-};
-
-export type NotificationInbox = {
-  items: NotificationItem[];
-  unreadCount: number;
 };
 
 function canReceiveNotifications(membership: ActiveOrganizationMembership) {

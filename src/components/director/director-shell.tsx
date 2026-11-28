@@ -29,7 +29,6 @@ import { cn } from "@/lib/utils";
 type DirectorShellProps = {
   children: React.ReactNode;
   email?: string | null;
-  organizationName?: string | null;
   pushPublicKey?: string;
   pushPreferences?: NotificationPreference[];
   notificationInbox: NotificationInbox;
@@ -72,7 +71,6 @@ function isActivePath(pathname: string, href: string) {
 export function DirectorShell({
   children,
   email,
-  organizationName,
   pushPublicKey,
   pushPreferences,
   notificationInbox,
@@ -131,7 +129,7 @@ export function DirectorShell({
             <div className="flex items-start justify-between gap-3 border-b px-4 py-4">
               <div className="min-w-0">
                 <p className="font-semibold text-zinc-950">
-                  {organizationName || "Автошкола"}
+                  Руководитель автошколы
                 </p>
                 <p className="text-muted-foreground mt-1 text-xs">
                   Кабинет руководителя

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bell, CheckCheck, LoaderCircle, X } from "lucide-react";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   getNotificationInboxAction,
   markAllNotificationsReadAction,
@@ -55,21 +56,23 @@ function NotificationContent({ notification }: { notification: NotificationItem 
 }
 
 export function NotificationBell({ initialInbox }: NotificationBellProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
+  const [openPathname, setOpenPathname] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMarkingRead, setIsMarkingRead] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [inbox, setInbox] = useState(initialInbox);
+  const isOpen = openPathname === pathname;
 
   async function toggleInbox() {
     setErrorMessage(null);
 
     if (isOpen) {
-      setIsOpen(false);
+      setOpenPathname(null);
       return;
     }
 
-    setIsOpen(true);
+    setOpenPathname(pathname);
     setIsLoading(true);
 
     try {
@@ -139,7 +142,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
 
       {isOpen && (
         <div
-          className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,420px)] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl"
+          className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(92vw,420px)]"
           role="dialog"
           aria-label="Уведомления"
         >
@@ -156,7 +159,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => setIsOpen(false)}
+              onClick={() => setOpenPathname(null)}
               aria-label="Закрыть уведомления"
             >
               <X className="size-4" />
@@ -204,7 +207,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
                   <Link
                     key={notification.id}
                     href={notification.actionUrl}
-                    onClick={() => setIsOpen(false)}
+                    onClick={() => setOpenPathname(null)}
                     className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
                     <NotificationContent notification={notification} />

@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { requireActiveOrganizationMember } from "@/lib/auth";
 import {
-  getNotificationEventsForRole,
+  getNotificationEventsForCabinet,
   type NotificationEventKey,
 } from "@/lib/notification-events";
+import type { NotificationCabinet } from "@/lib/notification-types";
 import { sendPushToMember } from "@/lib/push-notifications";
 import { executeQuery } from "@/lib/db/postgres";
 
@@ -189,6 +190,7 @@ export async function sendTestPushNotificationAction(): Promise<SavePushSubscrip
 }
 
 export async function updateNotificationPreferenceAction(
+  cabinet: NotificationCabinet,
   eventKey: NotificationEventKey,
   isEnabled: boolean,
 ): Promise<SavePushSubscriptionState> {
@@ -201,7 +203,7 @@ export async function updateNotificationPreferenceAction(
     };
   }
 
-  const eventOption = getNotificationEventsForRole(membership.role).find(
+  const eventOption = getNotificationEventsForCabinet(cabinet, membership.role).find(
     (option) => option.key === eventKey,
   );
 

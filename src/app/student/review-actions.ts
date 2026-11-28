@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { isPostgresBackend } from "@/lib/backend-mode";
-import { executeQuery, queryOne } from "@/lib/db/postgres";
+import { executeQuery, queryOne, withTransaction } from "@/lib/db/postgres";
+import { createLessonReviewNotifications } from "@/lib/notifications";
 import { requireCurrentStudentAccess } from "@/lib/student-session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -91,28 +92,50 @@ export async function submitLessonReviewAction(
         throw new Error("Отзыв можно оставить только после проведённого занятия");
       }
 
-      await executeQuery(
-        `
-          insert into public.lesson_reviews (
-            organization_id, instructor_id, booking_id, student_access_id,
-            rating, comment, updated_at
-          )
-          values ($1, $2, $3, $4, $5, $6, $7)
-          on conflict (booking_id) do update
-          set rating = excluded.rating,
-              comment = excluded.comment,
-              updated_at = excluded.updated_at
-        `,
-        [
-          access.organizationId,
-          access.instructorId,
-          booking.id,
-          access.id,
-          rating,
-          comment,
-          new Date().toISOString(),
-        ],
-      );
+      await withTransaction(async () => {
+        const updatedAt = new Date().toISOString();
+        const insertedReview = await queryOne<{ id: string }>(
+          `
+            insert into public.lesson_reviews (
+              organization_id, instructor_id, booking_id, student_access_id,
+              rating, comment, updated_at
+            )
+            values ($1, $2, $3, $4, $5, $6, $7)
+            on conflict (booking_id) do nothing
+            returning id
+          `,
+          [
+            access.organizationId,
+            access.instructorId,
+            booking.id,
+            access.id,
+            rating,
+            comment,
+            updatedAt,
+          ],
+        );
+
+        if (insertedReview) {
+          await createLessonReviewNotifications({
+            organizationId: access.organizationId,
+            instructorId: access.instructorId,
+            reviewId: insertedReview.id,
+          });
+          return;
+        }
+
+        await executeQuery(
+          `
+            update public.lesson_reviews
+            set rating = $1,
+                comment = $2,
+                updated_at = $3
+            where booking_id = $4
+              and student_access_id = $5
+          `,
+          [rating, comment, updatedAt, booking.id, access.id],
+        );
+      });
 
       revalidatePath("/student");
       revalidatePath("/admin/rating");

@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { Bell, CheckCheck, LoaderCircle, X } from "lucide-react";
-import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   getNotificationInboxAction,
+  getUnreadNotificationCountAction,
   markAllNotificationsReadAction,
+  markNotificationReadAction,
 } from "@/app/notifications/actions";
 import { Button } from "@/components/ui/button";
 import type {
+  NotificationCabinet,
   NotificationInbox,
   NotificationItem,
 } from "@/lib/notification-types";
@@ -17,7 +20,10 @@ import { cn } from "@/lib/utils";
 
 type NotificationBellProps = {
   initialInbox: NotificationInbox;
+  cabinet: NotificationCabinet;
 };
+
+const NOTIFICATION_REFRESH_INTERVAL_MS = 15_000;
 
 function formatNotificationDate(value: string) {
   return new Intl.DateTimeFormat("ru-RU", {
@@ -55,14 +61,104 @@ function NotificationContent({ notification }: { notification: NotificationItem 
   );
 }
 
-export function NotificationBell({ initialInbox }: NotificationBellProps) {
+export function NotificationBell({
+  initialInbox,
+  cabinet,
+}: NotificationBellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMarkingRead, setIsMarkingRead] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [inbox, setInbox] = useState(initialInbox);
+  const bellRef = useRef<HTMLDivElement>(null);
   const isOpen = openPathname === pathname;
+
+  useEffect(() => {
+    const closeTimer = window.setTimeout(() => {
+      setOpenPathname(null);
+      setErrorMessage(null);
+    }, 0);
+
+    return () => window.clearTimeout(closeTimer);
+  }, [pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function refreshNotifications() {
+      try {
+        if (isOpen) {
+          const nextInbox = await getNotificationInboxAction(cabinet);
+
+          if (!cancelled) {
+            setInbox(nextInbox);
+          }
+        } else {
+          const unreadCount = await getUnreadNotificationCountAction(cabinet);
+
+          if (!cancelled) {
+            setInbox((current) => ({ ...current, unreadCount }));
+          }
+        }
+      } catch (error) {
+        if (!cancelled && isOpen) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Не удалось обновить уведомления.",
+          );
+        }
+      }
+    }
+
+    function refreshWhenVisible() {
+      if (document.visibilityState === "visible" && !isMarkingRead) {
+        void refreshNotifications();
+      }
+    }
+
+    const refreshTimer = window.setInterval(
+      () => {
+        if (!isMarkingRead) {
+          void refreshNotifications();
+        }
+      },
+      NOTIFICATION_REFRESH_INTERVAL_MS,
+    );
+
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [cabinet, isOpen, isMarkingRead]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    function handleOutsidePointerDown(event: PointerEvent) {
+      const target = event.target;
+
+      if (target instanceof Node && !bellRef.current?.contains(target)) {
+        setOpenPathname(null);
+        setErrorMessage(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+    };
+  }, [isOpen]);
 
   async function toggleInbox() {
     setErrorMessage(null);
@@ -76,7 +172,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
     setIsLoading(true);
 
     try {
-      setInbox(await getNotificationInboxAction());
+      setInbox(await getNotificationInboxAction(cabinet));
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -93,7 +189,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
     setIsMarkingRead(true);
 
     try {
-      const result = await markAllNotificationsReadAction();
+      const result = await markAllNotificationsReadAction(cabinet);
 
       if (!result.ok) {
         setErrorMessage(result.message);
@@ -118,8 +214,51 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
     }
   }
 
+  async function openNotification(
+    notification: NotificationItem,
+    event: MouseEvent<HTMLAnchorElement>,
+  ) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    if (notification.isRead) {
+      setOpenPathname(null);
+      return;
+    }
+
+    event.preventDefault();
+    const readAt = new Date().toISOString();
+
+    setInbox((current) => ({
+      unreadCount: Math.max(0, current.unreadCount - 1),
+      items: current.items.map((item) =>
+        item.id === notification.id
+          ? { ...item, isRead: true, readAt }
+          : item,
+      ),
+    }));
+    setOpenPathname(null);
+
+    try {
+      await markNotificationReadAction(cabinet, notification.id);
+    } catch (error) {
+      console.error("openNotification:", error);
+    } finally {
+      if (notification.actionUrl) {
+        router.push(notification.actionUrl);
+      }
+    }
+  }
+
   return (
-    <div className="relative shrink-0">
+    <div ref={bellRef} className="relative shrink-0">
       <Button
         variant="outline"
         size="icon-sm"
@@ -142,11 +281,11 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
 
       {isOpen && (
         <div
-          className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(92vw,420px)]"
+          className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top,0px)-5rem)] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(92vw,420px)]"
           role="dialog"
           aria-label="Уведомления"
         >
-          <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3">
             <div>
               <p className="font-semibold text-zinc-950">Уведомления</p>
               <p className="mt-1 text-xs text-zinc-500">
@@ -166,7 +305,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
             </Button>
           </div>
 
-          <div className="flex items-center justify-end border-b px-4 py-2">
+          <div className="flex shrink-0 items-center justify-end border-b px-4 py-2">
             <Button
               type="button"
               variant="ghost"
@@ -191,7 +330,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
             </p>
           )}
 
-          <div className="max-h-[min(60vh,480px)] space-y-2 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
             {isLoading ? (
               <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-zinc-500">
                 <LoaderCircle className="size-4 animate-spin" />
@@ -207,7 +346,9 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
                   <Link
                     key={notification.id}
                     href={notification.actionUrl}
-                    onClick={() => setOpenPathname(null)}
+                    onClick={(event) =>
+                      void openNotification(notification, event)
+                    }
                     className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
                     <NotificationContent notification={notification} />
@@ -220,6 +361,7 @@ export function NotificationBell({ initialInbox }: NotificationBellProps) {
               )
             )}
           </div>
+
         </div>
       )}
     </div>

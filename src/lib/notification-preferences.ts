@@ -2,10 +2,11 @@ import "server-only";
 
 import type { ActiveOrganizationMembership } from "@/lib/auth";
 import {
-  getNotificationEventsForRole,
+  getNotificationEventsForCabinet,
   type NotificationEventKey,
   type NotificationPreference,
 } from "@/lib/notification-events";
+import type { NotificationCabinet } from "@/lib/notification-types";
 import { queryRows } from "@/lib/db/postgres";
 
 type NotificationPreferenceRow = {
@@ -15,12 +16,13 @@ type NotificationPreferenceRow = {
 
 export async function getNotificationPreferencesForMember(
   membership: ActiveOrganizationMembership,
+  cabinet: NotificationCabinet,
 ): Promise<NotificationPreference[]> {
   if (membership.role !== "owner" && membership.role !== "instructor") {
     return [];
   }
 
-  const allowedEvents = getNotificationEventsForRole(membership.role);
+  const allowedEvents = getNotificationEventsForCabinet(cabinet, membership.role);
   const data = await queryRows<NotificationPreferenceRow>(
     `
       select event_key, is_enabled

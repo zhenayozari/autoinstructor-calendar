@@ -49,3 +49,23 @@ export function getNotificationEventsForRole(role: string) {
     option.roles.some((allowedRole) => allowedRole === role),
   );
 }
+
+const notificationCabinetByEventKey: Record<
+  NotificationEventKey,
+  "instructor" | "director"
+> = {
+  student_booking_created: "instructor",
+  booking_cancelled: "instructor",
+  lesson_review_created: "instructor",
+  student_registration_requested: "instructor",
+  staff_registration_requested: "director",
+};
+
+export function getNotificationEventsForCabinet(
+  cabinet: "instructor" | "director",
+  role: string,
+) {
+  return getNotificationEventsForRole(role).filter(
+    (option) => notificationCabinetByEventKey[option.key] === cabinet,
+  );
+}

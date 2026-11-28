@@ -34,8 +34,8 @@ export default async function AdminLayout({
     membership.instructorId,
   );
   const [pushPreferences, notificationInbox] = await Promise.all([
-    getNotificationPreferencesForMember(membership),
-    getNotificationInboxForMember(membership),
+    getNotificationPreferencesForMember(membership, "instructor"),
+    getNotificationInboxForMember(membership, "instructor"),
   ]);
 
   return (
@@ -46,6 +46,7 @@ export default async function AdminLayout({
       pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY}
       pushPreferences={pushPreferences}
       notificationInbox={notificationInbox}
+      notificationCabinet="instructor"
     >
       {children}
     </AdminShell>

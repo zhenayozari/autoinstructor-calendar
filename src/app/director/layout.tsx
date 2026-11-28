@@ -28,8 +28,8 @@ export default async function DirectorLayout({
   );
 
   const [pushPreferences, notificationInbox] = await Promise.all([
-    getNotificationPreferencesForMember(membership),
-    getNotificationInboxForMember(membership),
+    getNotificationPreferencesForMember(membership, "director"),
+    getNotificationInboxForMember(membership, "director"),
   ]);
 
   return (
@@ -39,6 +39,7 @@ export default async function DirectorLayout({
       pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY}
       pushPreferences={pushPreferences}
       notificationInbox={notificationInbox}
+      notificationCabinet="director"
     >
       {children}
     </DirectorShell>

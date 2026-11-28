@@ -33,6 +33,7 @@ type DirectorShellProps = {
   pushPublicKey?: string;
   pushPreferences?: NotificationPreference[];
   notificationInbox: NotificationInbox;
+  notificationCabinet: "director";
 };
 
 const bottomLinks = [
@@ -75,6 +76,7 @@ export function DirectorShell({
   pushPublicKey,
   pushPreferences,
   notificationInbox,
+  notificationCabinet,
 }: DirectorShellProps) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -95,7 +97,10 @@ export function DirectorShell({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <NotificationBell initialInbox={notificationInbox} />
+            <NotificationBell
+              initialInbox={notificationInbox}
+              cabinet={notificationCabinet}
+            />
           <Button
             variant="outline"
             size="icon-sm"
@@ -166,6 +171,7 @@ export function DirectorShell({
                 <PushSubscriptionControl
                   publicKey={pushPublicKey}
                   preferences={pushPreferences}
+                  cabinet={notificationCabinet}
                 />
               </div>
             </div>

@@ -11,6 +11,7 @@
     "migrate:excel-to-main:dry": "tsx scripts/migrate-excel-schedule-to-main.ts",
     "migrate:excel-to-main": "tsx scripts/migrate-excel-schedule-to-main.ts --apply",
     "generate:vapid": "tsx scripts/generate-vapid-keys.ts",
+    "notifications:cleanup": "node scripts/cleanup-notifications.mjs",
     "db:apply-schema": "node scripts/migration/apply-schema.mjs",
     "migration:export-api": "node scripts/migration/export-supabase-api.mjs",
     "migration:restore-api": "node scripts/migration/restore-api-export.mjs",

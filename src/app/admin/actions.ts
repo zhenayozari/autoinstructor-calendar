@@ -38,6 +38,7 @@ import {
   applyPrepaidCreditToBooking,
   releasePrepaidCreditForBooking,
 } from "@/lib/student-prepaid-credits";
+import { createBookingCancellationNotifications } from "@/lib/notifications";
 
 export type SlotActionState = {
   status: "idle" | "success" | "error";
@@ -2229,6 +2230,12 @@ export async function deleteSlotAction(formData: FormData) {
             [booking.id],
           );
 
+          await createBookingCancellationNotifications({
+            organizationId: membership.organizationId,
+            instructorId: slot.instructor_id,
+            bookingId: booking.id,
+          });
+
           await releasePrepaidCreditForBooking(booking.id);
           await correctInstructorPayoutForBooking({
             bookingId: booking.id,
@@ -2478,11 +2485,14 @@ export async function deleteSelectedSlotsAction(
         id: string;
         slot_id: string;
         status: string;
+        instructor_id: string;
       }>(
         `
-          select id, slot_id, status
+          select bookings.id, bookings.slot_id, bookings.status,
+                 slots.instructor_id
           from public.bookings
-          where slot_id = any($1::uuid[])
+          join public.slots on slots.id = bookings.slot_id
+          where bookings.slot_id = any($1::uuid[])
         `,
         [manageableSlotIds],
       );
@@ -2508,6 +2518,12 @@ export async function deleteSelectedSlotsAction(
             `,
             [booking.id],
           );
+
+          await createBookingCancellationNotifications({
+            organizationId: membership.organizationId,
+            instructorId: booking.instructor_id,
+            bookingId: booking.id,
+          });
 
           await releasePrepaidCreditForBooking(booking.id);
           await correctInstructorPayoutForBooking({
@@ -2697,9 +2713,9 @@ export async function cancelBookingAction(formData: FormData) {
 
       const membership = await requireInstructorAccess(booking.instructor_id);
       await withTransaction(async () => {
-        await executeQuery(
-          `
-            update public.bookings
+          await executeQuery(
+            `
+              update public.bookings
             set status = 'cancelled',
                 cancelled_at = $1
             where id = $2
@@ -2707,6 +2723,12 @@ export async function cancelBookingAction(formData: FormData) {
           `,
           [new Date().toISOString(), bookingId],
         );
+
+        await createBookingCancellationNotifications({
+          organizationId: membership.organizationId,
+          instructorId: booking.instructor_id,
+          bookingId: bookingId,
+        });
 
         await releasePrepaidCreditForBooking(bookingId);
 

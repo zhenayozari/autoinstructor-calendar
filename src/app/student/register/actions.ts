@@ -2,7 +2,8 @@
 
 import { headers } from "next/headers";
 import { hashStudentAccessSecret } from "@/lib/student-access";
-import { executeQuery, queryOne } from "@/lib/db/postgres";
+import { queryOne } from "@/lib/db/postgres";
+import { createStudentRegistrationNotifications } from "@/lib/notifications";
 import { getLegalDocumentDefinition } from "@/lib/legal-document-definitions";
 import { getPublishedLegalDocumentsForAudience } from "@/lib/legal-documents";
 import {
@@ -217,7 +218,7 @@ export async function createStudentRegistrationRequestAction(
       }
 
       try {
-        await executeQuery(
+        const createdRequest = await queryOne<{ id: string }>(
           `
             insert into public.student_registration_requests (
               organization_id, instructor_id, first_name, last_name,
@@ -228,6 +229,7 @@ export async function createStudentRegistrationRequestAction(
               personal_data_consent_document_versions
             )
             values ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10, $11, $12::uuid[], $13::jsonb)
+            returning id
           `,
           [
             instructor.organization_id,
@@ -245,6 +247,23 @@ export async function createStudentRegistrationRequestAction(
             JSON.stringify(consentDocumentVersions),
           ],
         );
+
+        if (!createdRequest) {
+          throw new Error("Не удалось создать заявку ученика");
+        }
+
+        try {
+          await createStudentRegistrationNotifications({
+            organizationId: instructor.organization_id,
+            instructorId: instructor.id,
+            requestId: createdRequest.id,
+          });
+        } catch (notificationError) {
+          console.error(
+            "createStudentRegistrationNotifications:",
+            notificationError,
+          );
+        }
       } catch (error) {
         if (
           error &&

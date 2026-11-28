@@ -12,6 +12,7 @@ import {
 } from "@/lib/student-legal-requirements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone";
+import { createStaffRegistrationNotifications } from "@/lib/notifications";
 
 export type StaffRegistrationActionState = {
   status: "idle" | "success" | "error";
@@ -283,6 +284,19 @@ export async function submitStaffRegistrationAction(
           ],
         );
       });
+
+      try {
+        await createStaffRegistrationNotifications({
+          organizationId: invitation.organization_id,
+          invitationId: invitation.id,
+          staffName: name ?? "Сотрудник",
+        });
+      } catch (notificationError) {
+        console.error(
+          "createStaffRegistrationNotifications:",
+          notificationError,
+        );
+      }
 
       return {
         status: "success",

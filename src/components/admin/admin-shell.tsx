@@ -32,6 +32,7 @@ type AdminShellProps = {
   pushPublicKey?: string;
   pushPreferences?: NotificationPreference[];
   notificationInbox: NotificationInbox;
+  notificationCabinet: "instructor";
 };
 
 const primaryLinks = [
@@ -63,6 +64,7 @@ export function AdminShell({
   pushPublicKey,
   pushPreferences,
   notificationInbox,
+  notificationCabinet,
 }: AdminShellProps) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -84,7 +86,10 @@ export function AdminShell({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <NotificationBell initialInbox={notificationInbox} />
+            <NotificationBell
+              initialInbox={notificationInbox}
+              cabinet={notificationCabinet}
+            />
           <Button
             variant="outline"
             size="icon-sm"
@@ -189,6 +194,7 @@ export function AdminShell({
                 <PushSubscriptionControl
                   publicKey={pushPublicKey}
                   preferences={pushPreferences}
+                  cabinet={notificationCabinet}
                 />
               )}
             </div>

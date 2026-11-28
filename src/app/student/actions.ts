@@ -30,6 +30,7 @@ import {
 import { DEFAULT_TIMEZONE } from "@/lib/timezone";
 import type { BookingCategory } from "@/lib/types";
 import { applyPrepaidCreditToBooking } from "@/lib/student-prepaid-credits";
+import { createStudentBookingNotifications } from "@/lib/notifications";
 
 export type StudentBookingActionState = {
   status: "idle" | "success" | "error";
@@ -427,6 +428,12 @@ export async function studentBookSlotAction(
             bookingCategory: selectedPackage.bookingCategory,
             priceAmount,
             paymentRule,
+          });
+
+          await createStudentBookingNotifications({
+            organizationId: access.organizationId,
+            instructorId: slot.instructor_id,
+            bookingId: createdBookingId,
           });
 
           await applyPrepaidCreditToBooking({

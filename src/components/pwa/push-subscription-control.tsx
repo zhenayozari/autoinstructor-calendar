@@ -9,13 +9,16 @@ import {
   updateNotificationPreferenceAction,
 } from "@/app/push-notifications/actions";
 import { Button } from "@/components/ui/button";
+import { PushNotificationHelp } from "@/components/pwa/push-notification-help";
 import type { NotificationPreference } from "@/lib/notification-events";
+import type { NotificationCabinet } from "@/lib/notification-types";
 import { cn } from "@/lib/utils";
 
 type PushSubscriptionControlProps = {
   className?: string;
   publicKey?: string;
   preferences?: NotificationPreference[];
+  cabinet: NotificationCabinet;
 };
 
 type SubscriptionState =
@@ -59,6 +62,7 @@ export function PushSubscriptionControl({
   className,
   publicKey,
   preferences = [],
+  cabinet,
 }: PushSubscriptionControlProps) {
   const [state, setState] = useState<SubscriptionState>("checking");
   const [message, setMessage] = useState("");
@@ -219,6 +223,7 @@ export function PushSubscriptionControl({
 
     startTransition(async () => {
       const result = await updateNotificationPreferenceAction(
+        cabinet,
         key as NotificationPreference["key"],
         isEnabled,
       );
@@ -354,6 +359,8 @@ export function PushSubscriptionControl({
               </div>
             </div>
           ) : null}
+
+          <PushNotificationHelp publicKey={publicKey} />
         </div>
       ) : null}
     </div>
